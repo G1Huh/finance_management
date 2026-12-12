@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>내 자산 관리</title>
-<meta name="claude:search" content="계좌 단위로 예금, 적금, 주식, ISA, 연금, IRP, 금현물, 암호화폐를 모아 보는 개인 자산관리 웹앱. 월 1회 점검 입력, 납입 원금 대비 자산 그래프, 실천 점수, XIRR·TWR 수익률과 환율 효과 분해, 비중 상한·리밸런싱 밴드·하락 대응 규칙, 세금·제도 캘린더, 보수적 목표 시뮬레이션, 엑셀 가져오기·내보내기를 제공한다. 하늘색 상단 띠와 흰 바탕의 대시보드형 화면으로, 뱅크샐러드나 토스 자산 탭과 비슷한 개인 재무 관리 도구다.">
+<meta name="claude:search" content="계좌 단위로 예금, 적금, 주식, ISA, 연금, IRP, 금현물, 암호화폐를 모아 보는 개인 자산관리 웹앱. 월 1회 점검 때 종목 현재가만 입력하면 보유 수량으로 평가액을 계산하고, 납입 원금 대비 자산 그래프, 실천 점수, XIRR·TWR 수익률과 환율 효과 분해, 비중 상한·리밸런싱 밴드·하락 대응 규칙, 세금·제도 캘린더, 보수적 목표 시뮬레이션, 엑셀 가져오기·내보내기를 제공한다. 하늘색 상단 띠와 흰 바탕의 대시보드형 화면으로, 뱅크샐러드나 토스 자산 탭과 비슷한 개인 재무 관리 도구다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&display=swap">
@@ -188,13 +188,13 @@ function demoState(){
  const A=(name,type,o)=>{const a={id:uid(),name,type,inst:'',tax:AT[type][0],unlock:'',ccy:'KRW',goal:0,match:false,cash:0,plan:'',...o};s.accounts.push(a);return a.id};
  const H=(acct,name,cls,o)=>s.holdings.push({id:uid(),acct,name,cls,tags:[],value:0,cost:0,vUsd:0,cUsd:0,fxAvg:0,usd:'',memo:'',...o});
  const a1=A('해외직투','해외직투',{inst:'토스증권',ccy:'USD',cash:1200000});
- H(a1,'QQQ','us',{vUsd:21000,cUsd:15500,fxAvg:1300});H(a1,'엔비디아','us',{vUsd:9800,cUsd:7000,fxAvg:1380,tags:['single','ai']});H(a1,'테슬라','us',{vUsd:3200,cUsd:4100,fxAvg:1340,tags:['single']});H(a1,'TQQQ','us',{vUsd:1500,cUsd:2100,fxAvg:1390,tags:['lev']});
+ H(a1,'QQQ','us',{qty:40,price:525,avg:387.5,pc:'USD',fxAvg:1300});H(a1,'엔비디아','us',{qty:70,price:140,avg:100,pc:'USD',fxAvg:1380,tags:['single','ai']});H(a1,'테슬라','us',{qty:8,price:400,avg:512.5,pc:'USD',fxAvg:1340,tags:['single']});H(a1,'TQQQ','us',{qty:20,price:75,avg:105,pc:'USD',fxAvg:1390,tags:['lev']});
  const a2=A('ISA 서민형','ISA',{inst:'미래에셋',unlock:'2027-03-15',goal:1000000,cash:300000});
- H(a2,'TIGER 미국S&P500','krus',{value:21500000,cost:17000000});H(a2,'KODEX 미국반도체','krus',{value:6800000,cost:5200000,tags:['ai']});
+ H(a2,'TIGER 미국S&P500','krus',{qty:1000,price:21500,avg:17000});H(a2,'KODEX 미국반도체','krus',{value:6800000,cost:5200000,tags:['ai']});
  const a3=A('연금저축 (회사매칭)','연금저축',{inst:'삼성증권',unlock:'2049-03-01',goal:250000,match:true});
  H(a3,'TIGER 미국나스닥100','krus',{value:14000000,cost:10500000});
  const a4=A('연금저축펀드','연금저축펀드',{inst:'키움증권',unlock:'2049-03-01',goal:250000,cash:100000});
- H(a4,'KODEX 200','kr',{value:4000000,cost:3800000});H(a4,'삼성전자','kr',{value:2100000,cost:2300000,tags:['single','ai']});
+ H(a4,'KODEX 200','kr',{value:4000000,cost:3800000});H(a4,'삼성전자','kr',{qty:30,price:70000,avg:76700,tags:['single','ai']});
  const a5=A('IRP','IRP',{inst:'KB증권',unlock:'2049-03-01',goal:250000,cash:1000000});
  H(a5,'KODEX 미국채10년선물','bond',{value:5200000,cost:5000000});
  const a6=A('금현물','금현물',{inst:'한국투자증권'});H(a6,'KRX 금현물','gold',{value:6300000,cost:4800000});
@@ -222,8 +222,12 @@ function norm(x){const b=baseSettings();const s={...b,...x};for(const k of ['tar
 
 /* ---------- 계산 ---------- */
 const acctOf=id=>S.accounts.find(a=>a.id===id);
-const hv=(h,s=S)=>(+h.vUsd>0?+h.vUsd*(+s.fx||0):+h.value||0);
-const hc=h=>(+h.cUsd>0?+h.cUsd*(+h.fxAvg||0):+h.cost||0);
+const isQ=h=>+h.qty>0;
+const usdV=h=>isQ(h)&&h.pc==='USD'?{v:+h.qty*(+h.price||0),c:+h.qty*(+h.avg||0)}:+h.vUsd>0?{v:+h.vUsd,c:+h.cUsd||0}:null;
+const hv=(h,s=S)=>{const u=usdV(h);if(u)return u.v*(+s.fx||0);if(isQ(h))return +h.qty*(+h.price||0);return +h.value||0};
+const hc=h=>{const u=usdV(h);if(u)return u.c*(+h.fxAvg||0);if(isQ(h)&&+h.avg>0)return +h.qty*(+h.avg);return +h.cost||0};
+const qKey=h=>h.name.trim()+'|'+(h.pc||'KRW');
+const qtyTxt=h=>isQ(h)?`${(+h.qty).toLocaleString()}주 × ${h.pc==='USD'?'$'+(+h.price||0).toLocaleString():(+h.price||0).toLocaleString()+'원'}`:'';
 function liqOf(a){if(a.type==='대출')return'debt';const t=TODAY();if(a.unlock&&a.unlock>t)return'lock';const b=(AT[a.type]||['','sell'])[1];if(b==='lock'&&!a.unlock)return'lock';return b==='now'?'now':'sell'}
 function usdOf(h,a){if(h.usd!==''&&h.usd!=null)return num(h.usd)/100;if((h.tags||[]).includes('hedge'))return 0;if(h.cls==='us'||h.cls==='krus')return 1;if(a&&a.ccy==='USD')return 1;return 0}
 function calc(s=S){const r={total:0,debt:0,g:{},liq:{now:0,sell:0,lock:0},locks:[],usd:0,usdDirect:0,byA:{},cost:0,val:0};
@@ -399,8 +403,9 @@ function afterHome(){const sn=series();lineChart($('#chHome'),[{name:'자산',c:
 
 /* ---------- 화면: 월 점검 ---------- */
 function vCheckin(){const m=TODAY().slice(0,7);const ck=S.checks[m]||{};
- return`<div class="sechead"><div><h1>월 점검</h1><p class="mute">한 달에 한 번, 평가금액과 이번 달 납입액을 적고 저장하면 그래프와 수익률이 갱신돼요.</p></div></div>
+ return`<div class="sechead"><div><h1>월 점검</h1><p class="mute">한 달에 한 번, 종목 현재가와 이번 달 납입액을 적고 저장하면 그래프와 수익률이 갱신돼요. 예금·펀드처럼 수량이 없는 자산은 평가금액을 적어요.</p></div></div>
  <form id="ckf"><div class="card grid g4"><label>기준일<input type="date" name="d" value="${TODAY()}"></label><label>원/달러 환율<input name="fx" inputmode="decimal" value="${esc(S.fx)}"></label><label>나스닥 종합지수<input name="bench" inputmode="decimal" value="${esc(S.bench||'')}"></label><label>나스닥 직전 고점<input name="peak" inputmode="decimal" value="${esc(S.benchPeak||'')}"></label></div>
+ ${priceCard()}
  <div class="grid g2 sec">${S.accounts.map(a=>{const hs=S.holdings.filter(h=>h.acct===a.id);const paid=monthPaid(a,m);const pre=a.goal&&paid<a.goal?a.goal-paid:0;
  return`<div class="acct"><div class="row" style="justify-content:space-between"><h3>${esc(a.name)}</h3><span class="tag">${esc(a.type)}${a.ccy==='USD'?' · USD':''}</span></div>
  <div class="kv"><span>${a.goal?`월 목표 ${won(a.goal)} · 이번 달 ${won(paid)}`:'월 납입 목표 없음'}</span>${a.match?'<span>회사 1:1 매칭</span>':''}</div>
@@ -408,12 +413,17 @@ function vCheckin(){const m=TODAY().slice(0,7);const ck=S.checks[m]||{};
  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px">
  <label>이번 달 납입 (원)<input data-pay="${a.id}" inputmode="decimal" value="${pre?pre.toLocaleString():''}" placeholder="0"></label>
  <label>현금·예수금 (원)<input data-cash="${a.id}" inputmode="decimal" value="${esc((+a.cash||0).toLocaleString())}"></label>
- ${hs.map(h=>+h.vUsd>0?`<label>${esc(h.name)} (달러 평가액)<input data-husd="${h.id}" inputmode="decimal" value="${esc(h.vUsd)}"></label>`:`<label>${esc(h.name)} (원 평가액)<input data-hv="${h.id}" inputmode="decimal" value="${esc((+h.value||0).toLocaleString())}"></label>`).join('')}</div>`}</div>`}).join('')}</div>
+ ${hs.map(h=>isQ(h)?`<label>${esc(h.name)} 보유 수량<input data-hq="${h.id}" inputmode="decimal" value="${esc(h.qty)}"></label>`:+h.vUsd>0?`<label>${esc(h.name)} (달러 평가액)<input data-husd="${h.id}" inputmode="decimal" value="${esc(h.vUsd)}"></label>`:`<label>${esc(h.name)} (원 평가액)<input data-hv="${h.id}" inputmode="decimal" value="${esc((+h.value||0).toLocaleString())}"></label>`).join('')}</div>`}</div>`}).join('')}</div>
  <div class="card sec"><h2>이번 달 체크리스트</h2>${S.checklist.map(i=>`<label class="ckrow" style="color:var(--ink);font-weight:400"><input type="checkbox" data-ck="${i.id}"${ck[i.id]?' checked':''}>${esc(i.t)}</label>`).join('')}
  <label style="margin-top:10px">메모<textarea name="memo" placeholder="이번 달 판단, 다음 달 할 일">${esc(S.memo||'')}</textarea></label></div>
  <div class="row sec"><button class="acc" type="submit">저장하고 이번 달 기록 남기기</button><span class="small mute">같은 날 다시 저장하면 그날 기록을 덮어써요.</span></div></form>`}
+function priceCard(){const seen=new Map();for(const h of S.holdings)if(isQ(h)&&!seen.has(qKey(h)))seen.set(qKey(h),h);if(!seen.size)return'';
+ return`<div class="card sec"><h2>종목 현재가</h2><p class="small mute">같은 종목은 한 번만 입력하면 모든 계좌에 반영돼요. 수량은 매수·매도했을 때만 아래 계좌에서 고치면 돼요.</p>
+ <div class="grid g4" style="margin-top:10px">${[...seen.values()].map(h=>`<label>${esc(h.name)} (${h.pc==='USD'?'달러':'원'})<input data-price="${esc(qKey(h))}" inputmode="decimal" value="${esc(h.price||'')}"></label>`).join('')}</div></div>`}
 function saveCheckin(f){const d=f.d.value||TODAY();S.fx=num(f.fx.value)||S.fx;S.bench=num(f.bench.value);S.benchPeak=Math.max(num(f.peak.value),S.bench||0);
  f.querySelectorAll('[data-cash]').forEach(i=>{const a=acctOf(i.dataset.cash);if(a)a.cash=num(i.value)});
+ f.querySelectorAll('[data-price]').forEach(i=>{const k=i.dataset.price,v=num(i.value);if(v>0)for(const h of S.holdings)if(isQ(h)&&qKey(h)===k)h.price=v});
+ f.querySelectorAll('[data-hq]').forEach(i=>{const h=S.holdings.find(h=>h.id===i.dataset.hq);if(h&&num(i.value)>0)h.qty=num(i.value)});
  f.querySelectorAll('[data-hv]').forEach(i=>{const h=S.holdings.find(h=>h.id===i.dataset.hv);if(h)h.value=num(i.value)});
  f.querySelectorAll('[data-husd]').forEach(i=>{const h=S.holdings.find(h=>h.id===i.dataset.husd);if(h)h.vUsd=num(i.value)});
  f.querySelectorAll('[data-pay]').forEach(i=>{const v=num(i.value);if(!v)return;const a=acctOf(i.dataset.pay);S.flows.push({id:uid(),date:d,acct:a.id,amt:v,kind:'self'});if(a.match)S.flows.push({id:uid(),date:d,acct:a.id,amt:v,kind:'match'})});
@@ -427,7 +437,7 @@ function saveCheckin(f){const d=f.d.value||TODAY();S.fx=num(f.fx.value)||S.fx;S.
 let perfRange='all',retOpen=false;
 function vReturns(){if(!retOpen){const m=TODAY().slice(0,7);return`<h1>수익률</h1><div class="card hidebox sec" style="padding:28px"><div><h2>수익률은 한 번 더 눌러야 보여요</h2><p class="mute">이번 달 손익 확인 ${S.peeks[m]||0}회. 월 점검을 마친 뒤 한 번 보는 정도가 적당해요.</p></div><button class="pri" data-act="openRet">수익률 열기</button></div>`}
  const y=TODAY().slice(0,4);const from=perfRange==='ytd'?(+y-1)+'-12-31':perfRange==='1y'?ymd(new Date(new Date().setFullYear(new Date().getFullYear()-1))):'0000';
- const p=perf(from);const c=calc();const fxRows=S.holdings.filter(h=>+h.vUsd>0&&+h.cUsd>0&&+h.fxAvg>0);const ar=annualRows();
+ const p=perf(from);const c=calc();const fxRows=S.holdings.filter(h=>{const u=usdV(h);return u&&u.c>0&&+h.fxAvg>0});const ar=annualRows();
  const apparent=c.usdDirect/(c.total||1),real=c.usd/(c.total||1);
  const big=(l,v,s)=>`<div class="card kpi"><div class="l" style="opacity:1;color:var(--mute)">${l}</div><div class="v">${v}</div><div class="s mute">${s}</div></div>`;
  return`<div class="sechead"><div><h1>수익률</h1><p class="mute">기준 지표는 XIRR이에요. 증권 앱 숫자와 비교할 때는 TWR을 보세요.</p></div><div class="row">${[['all','전체'],['1y','최근 1년'],['ytd','올해']].map(([k,l])=>`<button class="sm ${perfRange===k?'pri':''}" data-act="range" data-k="${k}">${l}</button>`).join('')}<button class="sm ghost" data-act="closeRet">닫기</button></div></div>
@@ -437,8 +447,8 @@ function vReturns(){if(!retOpen){const m=TODAY().slice(0,7);return`<h1>수익률
  <div class="stackbar"><i style="width:${apparent*100}%;background:var(--s1)"></i><i style="width:${Math.max(0,real-apparent)*100}%;background:var(--s3)"></i><i style="flex:1;background:var(--gray)"></i></div>
  <div class="legend" style="margin-top:8px"><span><i class="dot" style="background:var(--s1)"></i>해외 직접투자·달러 예수금</span><span><i class="dot" style="background:var(--s3)"></i>국내 상장 해외 ETF</span><span><i class="dot" style="background:var(--gray)"></i>원화 자산</span></div>
  <p class="tiny mute" style="margin-top:8px">환헤지(H) 태그 종목은 0%로 계산해요. 종목별 노출 비율은 계좌·설정에서 바꿀 수 있어요.</p></div>
- <div class="card"><h2>원화 수익 = 종목 수익 + 환율 효과</h2><p class="small mute">달러 평가액, 달러 매입원금, 평균 매입환율을 입력한 종목만 계산해요. 현재 환율 ${esc(S.fx)}원.</p>
- ${fxRows.length?`<div class="scroll"><table><thead><tr><th>종목</th><th class="r">종목 수익</th><th class="r">환율 효과</th><th class="r">원화 수익</th></tr></thead><tbody>${fxRows.map(h=>{const st=(h.vUsd-h.cUsd)*h.fxAvg,fx=h.vUsd*(S.fx-h.fxAvg);return`<tr><td>${esc(h.name)}</td><td class="r num">${won(st)}</td><td class="r num">${won(fx)}</td><td class="r num"><b>${won(st+fx)}</b></td></tr>`}).join('')}</tbody></table></div>`:'<p class="mute">해당 종목이 없어요.</p>'}</div></div>
+ <div class="card"><h2>원화 수익 = 종목 수익 + 환율 효과</h2><p class="small mute">달러 가격과 평균 단가(또는 달러 평가액·원금), 평균 매입환율을 입력한 종목만 계산해요. 현재 환율 ${esc(S.fx)}원.</p>
+ ${fxRows.length?`<div class="scroll"><table><thead><tr><th>종목</th><th class="r">종목 수익</th><th class="r">환율 효과</th><th class="r">원화 수익</th></tr></thead><tbody>${fxRows.map(h=>{const u=usdV(h);const st=(u.v-u.c)*h.fxAvg,fx=u.v*(S.fx-h.fxAvg);return`<tr><td>${esc(h.name)}</td><td class="r num">${won(st)}</td><td class="r num">${won(fx)}</td><td class="r num"><b>${won(st+fx)}</b></td></tr>`}).join('')}</tbody></table></div>`:'<p class="mute">해당 종목이 없어요.</p>'}</div></div>
  <div class="card sec"><h2>연간 성과</h2><div class="scroll"><table><thead><tr><th>연도</th><th class="r">연초</th><th class="r">연말</th><th class="r">순납입</th><th class="r">TWR</th><th class="r">나스닥</th><th class="r">초과</th></tr></thead><tbody>${ar.map(r=>`<tr><td>${esc(r.y)}${r.partial?' <span class="tiny mute">(일부)</span>':''}${r.imp?' <span class="tiny mute">(가져옴)</span>':''}</td><td class="r num">${won(r.s)}</td><td class="r num">${won(r.e)}</td><td class="r num">${won(r.f)}</td><td class="r num">${sp(r.r)}</td><td class="r num">${sp(r.b)}</td><td class="r num">${isFinite(r.r)&&isFinite(r.b)?sp(r.r-r.b)+'p':'–'}</td></tr>`).join('')||'<tr><td colspan="7" class="mute">기록이 없어요.</td></tr>'}</tbody></table></div>
  <p class="tiny mute">TWR은 월말 기록 사이를 수정 Dietz 방식으로 이어 붙인 근사치예요. 개별주 선택의 초과수익을 따로 보려면 개별주 태그 종목만 모은 계좌를 기준으로 비교하세요.</p></div>`}
 function afterReturns(){if(!retOpen)return;const t=twr(series());const b0=(t.find(x=>x.b>0)||{}).b;const i0=t.length?t[0].i:1;
@@ -558,7 +568,7 @@ function vAccounts(){const c=calc();
  <div class="grid g2">${S.accounts.map(a=>{const hs=S.holdings.filter(h=>h.acct===a.id);const L=liqOf(a);
  return`<div class="acct"><div class="row" style="justify-content:space-between"><h3>${esc(a.name)}</h3><span class="num" style="font-weight:600">${won(c.byA[a.id]||0)}</span></div>
  <div class="kv"><span class="tag">${esc(a.type)}</span><span>${esc(a.tax||'세제 미입력')}</span><span>${a.inst?esc(a.inst):''}</span><span>${esc(a.ccy)}</span><span>${a.unlock?'인출 '+esc(a.unlock):''}</span><span>${a.goal?'월 '+won(a.goal):''}${a.match?' + 매칭':''}</span><span class="tag ${L==='lock'?'':L==='now'?'good':''}">${{now:'즉시',sell:'매도 후',lock:'묶임',debt:'부채'}[L]}</span></div>
- ${hs.length?`<table class="stack"><thead><tr><th>종목</th><th>구분</th><th class="r">평가액</th><th></th></tr></thead><tbody>${hs.map(h=>`<tr><td>${esc(h.name)} ${(h.tags||[]).map(t=>`<span class="tag">${esc(TN[t])}</span>`).join(' ')}</td><td>${esc(HCN[h.cls])}</td><td class="r num">${won(hv(h))}</td><td class="r"><button class="sm ghost" data-act="editHold" data-id="${h.id}">수정</button></td></tr>`).join('')}</tbody></table>`:''}
+ ${hs.length?`<table class="stack"><thead><tr><th>종목</th><th>구분</th><th class="r">평가액</th><th></th></tr></thead><tbody>${hs.map(h=>`<tr><td>${esc(h.name)} ${(h.tags||[]).map(t=>`<span class="tag">${esc(TN[t])}</span>`).join(' ')}${isQ(h)?`<div class="tiny mute num">${esc(qtyTxt(h))}</div>`:''}</td><td>${esc(HCN[h.cls])}</td><td class="r num">${won(hv(h))}</td><td class="r"><button class="sm ghost" data-act="editHold" data-id="${h.id}">수정</button></td></tr>`).join('')}</tbody></table>`:''}
  <div class="row" style="margin-top:8px"><span class="small mute" style="flex:1">${a.type==='대출'?'대출 잔액':'현금·예수금'} ${won(a.cash)}</span>${a.type!=='대출'?`<button class="sm" data-act="addHold" data-id="${a.id}">종목 추가</button>`:''}<button class="sm" data-act="editAcct" data-id="${a.id}">계좌 수정</button></div></div>`}).join('')}</div>
  <div class="card sec"><div class="sechead"><h2>입출금 기록</h2><button class="sm" data-act="addFlow">기록 추가</button></div><p class="small mute">월 점검에서 적은 납입이 여기에 쌓여요. XIRR과 납입 원금 계산에 쓰여요. 인출은 음수로 적어요.</p>
  <div class="scroll"><table><thead><tr><th>날짜</th><th>계좌</th><th>구분</th><th class="r">금액</th><th></th></tr></thead><tbody>${[...S.flows].sort((a,b)=>a.date<b.date?1:-1).slice(0,40).map(f=>`<tr><td>${esc(f.date)}</td><td>${esc((acctOf(f.acct)||{}).name||'삭제된 계좌')}</td><td>${f.kind==='match'?'회사 매칭':num(f.amt)<0?'인출':'본인 납입'}</td><td class="r num">${full(f.amt)}</td><td class="r"><button class="sm ghost" data-act="editFlow" data-id="${f.id}">수정</button></td></tr>`).join('')||'<tr><td colspan="5" class="mute">기록이 없어요.</td></tr>'}</tbody></table></div>${S.flows.length>40?`<p class="tiny mute">최근 40건만 보여요. 전체는 엑셀로 내보내 확인하세요.</p>`:''}</div>
@@ -566,11 +576,11 @@ function vAccounts(){const c=calc();
  <div class="kv" style="font-size:15px;color:var(--ink)"><span>생년월 ${esc(S.birth)}</span><span>기준 원금 ${won(S.base)}</span><span>환율 ${esc(S.fx)}원</span><span>세액공제율 ${esc(S.prate)}%</span><span>독립 ${esc(S.indep.from)}~${esc(S.indep.to)} · 목표 ${won(S.indep.liq)}</span></div>
  <h3 style="margin-top:12px">월 점검 체크리스트</h3>${S.checklist.map(i=>`<div class="alert" style="align-items:center"><span style="flex:1">${esc(i.t)}</span><button class="sm ghost" data-act="editCk" data-id="${i.id}">수정</button></div>`).join('')}<button class="sm" data-act="addCk">항목 추가</button></div>`}
 const acctFields=()=>[{k:'name',label:'계좌 이름'},{k:'type',label:'계좌 유형',type:'select',opts:ATL},{k:'inst',label:'금융사'},{k:'tax',label:'세제 유형',hint:'비우면 유형 기본값'},{k:'unlock',label:'인출 가능일·만기',type:'date'},{k:'ccy',label:'통화',type:'select',opts:[['KRW','원화'],['USD','달러']]},{k:'goal',label:'월 납입 목표 (원)',type:'num'},{k:'match',label:'회사 1:1 매칭',type:'check'},{k:'cash',label:'현금·예수금 또는 대출 잔액 (원)',type:'num'},{k:'plan',label:'만기 후 재배치 계획',type:'textarea'}];
-const holdFields=()=>[{k:'name',label:'종목 이름'},{k:'acct',label:'계좌',type:'select',opts:S.accounts.filter(a=>a.type!=='대출').map(a=>[a.id,a.name])},{k:'cls',label:'구분',type:'select',opts:HC.map(h=>[h[0],h[1]])},{k:'tags',label:'태그',type:'multi',opts:TAGS},{k:'value',label:'원화 평가액',type:'num',hint:'달러 종목은 비워 두기'},{k:'cost',label:'원화 매입원금',type:'num'},{k:'vUsd',label:'달러 평가액',type:'num',hint:'해외 직접투자'},{k:'cUsd',label:'달러 매입원금',type:'num'},{k:'fxAvg',label:'평균 매입환율',type:'num'},{k:'usd',label:'달러 노출 비율 %',type:'num',hint:'비우면 자동'},{k:'memo',label:'메모'}];
+const holdFields=(h)=>[...(h&&+h.vUsd>0&&!isQ(h)?[{k:'vUsd',label:'달러 평가액 (기존 방식)',type:'num',hint:'수량을 넣으면 수량 방식으로 바뀌어요'},{k:'cUsd',label:'달러 매입원금 (기존 방식)',type:'num'}]:[]),{k:'name',label:'종목 이름'},{k:'acct',label:'계좌',type:'select',opts:S.accounts.filter(a=>a.type!=='대출').map(a=>[a.id,a.name])},{k:'cls',label:'구분',type:'select',opts:HC.map(h=>[h[0],h[1]])},{k:'tags',label:'태그',type:'multi',opts:TAGS},{k:'qty',label:'보유 수량',type:'num',hint:'주식·ETF·코인은 수량으로'},{k:'pc',label:'가격 통화',type:'select',opts:[['KRW','원'],['USD','달러']]},{k:'price',label:'현재가',type:'num',hint:'월 점검 때 갱신'},{k:'avg',label:'평균 단가',type:'num'},{k:'fxAvg',label:'평균 매입환율',type:'num',hint:'달러 종목만'},{k:'value',label:'평가액 (원)',type:'num',hint:'수량이 없는 예금·펀드용'},{k:'cost',label:'매입원금 (원)',type:'num'},{k:'usd',label:'달러 노출 비율 %',type:'num',hint:'비우면 자동'},{k:'memo',label:'메모'}];
 
 /* ---------- 화면: 가져오기·내보내기 ---------- */
 let imp=null;
-const TARGETS={holdings:{n:'보유 자산 (자산현황)',f:[['acct','계좌',1,/계좌|증권사|은행|기관|금융사/],['name','종목',1,/종목|상품|자산명|이름|name/i],['cls','자산군',0,/자산군|대분류|분류|구분|유형/],['value','평가금액',1,/평가|금액|잔액|잔고|현재가치/],['cost','매입원금',0,/원금|매입|투자금/],['ccy','통화',0,/통화/]]},
+const TARGETS={holdings:{n:'보유 자산 (자산현황)',f:[['acct','계좌',1,/계좌|증권사|은행|기관|금융사/],['name','종목',1,/종목|상품|자산명|이름|name/i],['cls','자산군',0,/자산군|대분류|분류|구분|유형/],['qty','보유 수량',0,/수량|보유량|주수|잔고수량/],['price','현재가',0,/현재가|시세|종가/],['avg','평균 단가',0,/평균|단가|매입가/],['value','평가금액',0,/평가금액|평가액|금액|잔액|현재가치/],['cost','매입원금',0,/원금|매입금액|투자금/],['ccy','통화',0,/통화/]]},
  flows:{n:'입출금 (현금흐름)',f:[['date','날짜',1,/날짜|일자|월|date/i],['acct','계좌',0,/계좌|기관/],['amt','금액',1,/금액|납입|입금|저축|투자/]]},
  snaps:{n:'월별 자산 추이 (Dashboard)',f:[['d','날짜',1,/날짜|일자|월|기준/],['v','총자산',1,/총자산|자산|평가/],['c','누적 원금',0,/원금|납입/],['b','벤치마크 지수',0,/나스닥|지수|벤치/]]},
  annual:{n:'연간 성과',f:[['y','연도',1,/연도|년|year/i],['s','연초 자산',0,/연초|시작|기초/],['e','연말 자산',0,/연말|종료|기말/],['f','순납입',0,/납입|입금|원금/],['r','수익률 %',0,/수익률|TWR|수익/i],['b','벤치마크 %',0,/나스닥|벤치|지수/]]},
@@ -606,9 +616,10 @@ function renderImp(){const a=$('#impArea');if(!a||!imp)return;const n=imp.names[
  <div class="row" style="margin-top:10px"><button class="pri" data-act="impGo">이 시트 가져오기</button><label class="ckrow" style="color:var(--ink);font-weight:400"><input type="checkbox" id="impRep">같은 종류 기존 데이터를 지우고 가져오기</label></div>`}`}
 function impGo(){const n=imp.names[imp.cur],cfg=imp.cfg[n],T=TARGETS[cfg.target];const rows=imp.sheets[n].slice(cfg.head+1).filter(r=>r.some(x=>String(x).trim()!==''));const g=(r,k)=>cfg.map[k]>=0?r[cfg.map[k]]:'';
  for(const[k,l,req]of T.f)if(req&&!(cfg.map[k]>=0)){toast(`'${l}' 열을 골라 주세요.`);return}
+ if(cfg.target==='holdings'&&!(cfg.map.value>=0)&&!(cfg.map.qty>=0&&cfg.map.price>=0)){toast('평가금액 열, 또는 수량과 현재가 열을 골라 주세요.');return}
  const rep=$('#impRep')&&$('#impRep').checked;let cnt=0;
  const acctBy=name=>{name=String(name||'').trim()||'가져온 계좌';let a=S.accounts.find(a=>a.name===name);if(!a){const t=typeFrom(name);a={id:uid(),name,type:t,inst:'',tax:AT[t][0],unlock:'',ccy:t==='해외직투'?'USD':'KRW',goal:0,match:false,cash:0,plan:''};S.accounts.push(a)}return a};
- if(cfg.target==='holdings'){if(rep)S.holdings=[];for(const r of rows){const nm=String(g(r,'name')).trim();if(!nm||/합계|소계|total/i.test(nm))continue;const a=acctBy(g(r,'acct'));const cls=cfg.map.cls>=0?clsFrom(g(r,'cls')+' '+nm):clsFrom(nm);S.holdings.push({id:uid(),acct:a.id,name:nm,cls,tags:[],value:num(g(r,'value')),cost:num(g(r,'cost')),vUsd:0,cUsd:0,fxAvg:0,usd:'',memo:''});cnt++}}
+ if(cfg.target==='holdings'){if(rep)S.holdings=[];for(const r of rows){const nm=String(g(r,'name')).trim();if(!nm||/합계|소계|total/i.test(nm))continue;const a=acctBy(g(r,'acct'));const cls=cfg.map.cls>=0?clsFrom(g(r,'cls')+' '+nm):clsFrom(nm);const q=num(g(r,'qty')),pr=num(g(r,'price')),usdP=/USD|달러|\$/i.test(String(g(r,'ccy')));S.holdings.push({id:uid(),acct:a.id,name:nm,cls,tags:[],qty:q>0&&pr>0?q:0,price:pr,avg:num(g(r,'avg')),pc:usdP?'USD':'KRW',value:num(g(r,'value')),cost:num(g(r,'cost')),vUsd:0,cUsd:0,fxAvg:usdP?+S.fx:0,usd:'',memo:''});cnt++}}
  else if(cfg.target==='flows'){if(rep)S.flows=[];for(const r of rows){const d=dateFrom(g(r,'date'));const v=num(g(r,'amt'));if(!d||!v)continue;const a=cfg.map.acct>=0?acctBy(g(r,'acct')):(S.accounts[0]||acctBy('가져온 계좌'));S.flows.push({id:uid(),date:d,acct:a.id,amt:v,kind:'self'});cnt++}}
  else if(cfg.target==='snaps'){if(rep)S.snaps=[];for(const r of rows){const d=dateFrom(g(r,'d'));const v=num(g(r,'v'));if(!d||!v)continue;S.snaps=S.snaps.filter(x=>x.d!==d);S.snaps.push({d,v,c:num(g(r,'c')),b:num(g(r,'b'))});cnt++}}
  else if(cfg.target==='annual'){if(rep)S.annual=[];for(const r of rows){const y=String(g(r,'y')).match(/\d{4}/);if(!y)continue;S.annual=S.annual.filter(x=>String(x.y)!==y[0]);let rr=g(r,'r'),bb=g(r,'b');const pc=v=>v===''?'':(typeof v==='number'&&Math.abs(v)<=3?v*100:num(v));S.annual.push({y:y[0],s:num(g(r,'s')),e:num(g(r,'e')),f:num(g(r,'f')),r:pc(rr),b:pc(bb)});cnt++}}
@@ -618,8 +629,8 @@ function impGo(){const n=imp.names[imp.cur],cfg=imp.cfg[n],T=TARGETS[cfg.target]
 async function aiParse(){const raw=($('#rawPaste')||{}).value||'';if(!raw.trim()){toast('먼저 텍스트를 붙여 넣어 주세요.');return}const sm=await use('sample');if(!sm){toast('이 화면에서는 AI를 쓸 수 없어요.');return}
  const out=$('#aiParseOut');out.innerHTML='<p class="mute">정리하는 중…</p>';
  try{const v=await sm.json(`다음은 한국 증권·은행 앱 화면에서 복사한 텍스트다. 보유 자산을 뽑아 JSON 배열로만 답하라. 각 원소: {"name":종목 또는 상품명,"account":계좌·금융사 이름 또는 "",
-"cls":"cash|kr|krus|us|bond|gold|crypto|etc" 중 하나(krus=국내 상장 해외 ETF),"value":원화 평가금액 정수,"cost":원화 매입금액 정수 또는 0}. 숫자를 지어내지 말고 없는 값은 0.\n\n${raw}`,{modelTier:'quick'});
-  const arr=(Array.isArray(v)?v:[]).filter(x=>x&&x.name).map(x=>({name:String(x.name),account:String(x.account||''),cls:HCN[x.cls]?x.cls:'etc',value:num(x.value),cost:num(x.cost)}));imp_ai=arr;
+"cls":"cash|kr|krus|us|bond|gold|crypto|etc" 중 하나(krus=국내 상장 해외 ETF),"qty":보유 수량 또는 0,"price":현재가 또는 0,"avg":평균 단가 또는 0,"usd":가격이 달러면 true,"value":원화 평가금액 정수,"cost":원화 매입금액 정수 또는 0}. 숫자를 지어내지 말고 없는 값은 0.\n\n${raw}`,{modelTier:'quick'});
+  const arr=(Array.isArray(v)?v:[]).filter(x=>x&&x.name).map(x=>({name:String(x.name),account:String(x.account||''),cls:HCN[x.cls]?x.cls:'etc',qty:num(x.qty),price:num(x.price),avg:num(x.avg),pc:x.usd===true?'USD':'KRW',value:num(x.value),cost:num(x.cost)}));imp_ai=arr;
   out.innerHTML=arr.length?`<table class="stack" style="margin-top:10px"><thead><tr><th>종목</th><th>계좌</th><th>구분</th><th class="r">평가액</th></tr></thead><tbody>${arr.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.account)}</td><td>${esc(HCN[x.cls])}</td><td class="r num">${won(x.value)}</td></tr>`).join('')}</tbody></table><label style="margin-top:8px">넣을 계좌<select id="aiAcct">${opt(S.accounts.filter(a=>a.type!=='대출').map(a=>[a.id,a.name]),'')}</select></label><button class="pri" style="margin-top:8px" data-act="aiAdd">${arr.length}개 추가</button>`:'<p class="mute">찾은 자산이 없어요.</p>'}
  catch(e){out.innerHTML='<p class="mute">정리하지 못했어요.</p>'}}
 let imp_ai=[];
@@ -627,7 +638,7 @@ async function dl(filename,data,fallbackText){const d=await use('downloads');if(
  if(fallbackText){try{await navigator.clipboard.writeText(fallbackText);toast('파일 저장이 안 돼서 내용을 복사했어요. 엑셀에 붙여 넣으세요.')}catch(e){toast('이 화면에서는 파일을 저장할 수 없어요.')}}else toast('이 화면에서는 파일을 저장할 수 없어요.')}
 function exportRows(){const c=calc();return{
  계좌:[['계좌','유형','금융사','세제유형','인출가능일','통화','월납입목표','회사매칭','현금·예수금','평가액','재배치계획'],...S.accounts.map(a=>[a.name,a.type,a.inst,a.tax,a.unlock,a.ccy,+a.goal||0,a.match?'Y':'',+a.cash||0,Math.round(c.byA[a.id]||0),a.plan])],
- 자산현황:[['계좌','종목','구분','태그','평가금액','매입원금','달러평가액','달러원금','평균환율'],...S.holdings.map(h=>[(acctOf(h.acct)||{}).name,h.name,HCN[h.cls],(h.tags||[]).map(t=>TN[t]).join(' '),Math.round(hv(h)),Math.round(hc(h)),+h.vUsd||'',+h.cUsd||'',+h.fxAvg||''])],
+ 자산현황:[['계좌','종목','구분','태그','보유수량','현재가','평균단가','통화','평가금액','매입원금','평균환율'],...S.holdings.map(h=>[(acctOf(h.acct)||{}).name,h.name,HCN[h.cls],(h.tags||[]).map(t=>TN[t]).join(' '),isQ(h)?+h.qty:'',isQ(h)?+h.price||'':'',isQ(h)?+h.avg||'':'',h.pc||'KRW',Math.round(hv(h)),Math.round(hc(h)),+h.fxAvg||''])],
  현금흐름:[['날짜','계좌','구분','금액'],...[...S.flows].sort((a,b)=>a.date<b.date?-1:1).map(f=>[f.date,(acctOf(f.acct)||{}).name,f.kind==='match'?'회사매칭':'본인',num(f.amt)])],
  월별추이:[['날짜','총자산','누적원금','나스닥','환율'],...snapsSorted().map(x=>[x.d,x.v,x.c,x.b||'',x.fx||''])],
  연간성과:[['연도','연초','연말','순납입','TWR%','나스닥%'],...annualRows().map(r=>[r.y,Math.round(r.s),Math.round(r.e),Math.round(r.f),isFinite(r.r)?+(r.r*100).toFixed(2):'',isFinite(r.b)?+(r.b*100).toFixed(2):''])],
@@ -655,8 +666,8 @@ const ACT={
  range:b=>{perfRange=b.dataset.k;render()},
  addAcct:()=>form('계좌 추가',acctFields(),{type:'ISA',ccy:'KRW',goal:0,cash:0},o=>{if(!o.name)return false;S.accounts.push({id:uid(),...o,tax:o.tax||AT[o.type][0],goal:num(o.goal),cash:num(o.cash)})}),
  editAcct:b=>{const a=byId(S.accounts,b.dataset.id);form('계좌 수정',acctFields(),a,o=>{Object.assign(a,o,{tax:o.tax||AT[o.type][0],goal:num(o.goal),cash:num(o.cash)})},()=>{S.accounts=S.accounts.filter(x=>x!==a);S.holdings=S.holdings.filter(h=>h.acct!==a.id)},'삭제하면 이 계좌의 종목도 함께 지워져요. 입출금 기록은 남아요.')},
- addHold:b=>form('종목 추가',holdFields(),{acct:b.dataset.id,cls:'kr',tags:[]},o=>{if(!o.name)return false;S.holdings.push({id:uid(),...o,value:num(o.value),cost:num(o.cost),vUsd:num(o.vUsd),cUsd:num(o.cUsd),fxAvg:num(o.fxAvg)})}),
- editHold:b=>{const h=byId(S.holdings,b.dataset.id);form('종목 수정',holdFields(),h,o=>{Object.assign(h,o,{value:num(o.value),cost:num(o.cost),vUsd:num(o.vUsd),cUsd:num(o.cUsd),fxAvg:num(o.fxAvg)})},()=>{S.holdings=S.holdings.filter(x=>x!==h)})},
+ addHold:b=>form('종목 추가',holdFields(),{acct:b.dataset.id,cls:'kr',tags:[]},o=>{if(!o.name)return false;S.holdings.push({id:uid(),vUsd:0,cUsd:0,...o,...holdNums(o)})}),
+ editHold:b=>{const h=byId(S.holdings,b.dataset.id);form('종목 수정',holdFields(h),h,o=>{Object.assign(h,o,holdNums(o));if(isQ(h)){h.vUsd=0;h.cUsd=0}},()=>{S.holdings=S.holdings.filter(x=>x!==h)})},
  addFlow:()=>form('입출금 기록',[{k:'date',label:'날짜',type:'date'},{k:'acct',label:'계좌',type:'select',opts:S.accounts.map(a=>[a.id,a.name])},{k:'kind',label:'구분',type:'select',opts:[['self','본인 납입·인출'],['match','회사 매칭']]},{k:'amt',label:'금액 (인출은 음수)',type:'num'}],{date:TODAY(),kind:'self'},o=>{if(!o.amt)return false;S.flows.push({id:uid(),...o,amt:num(o.amt)})}),
  editFlow:b=>{const f=byId(S.flows,b.dataset.id);form('입출금 수정',[{k:'date',label:'날짜',type:'date'},{k:'acct',label:'계좌',type:'select',opts:S.accounts.map(a=>[a.id,a.name])},{k:'kind',label:'구분',type:'select',opts:[['self','본인 납입·인출'],['match','회사 매칭']]},{k:'amt',label:'금액',type:'num'}],f,o=>{Object.assign(f,o,{amt:num(o.amt)})},()=>{S.flows=S.flows.filter(x=>x!==f)})},
  editSettings:()=>form('기본 설정',[{k:'birth',label:'생년월',type:'month'},{k:'base',label:'기준 원금 (기록 시작 전까지 넣은 돈)',type:'num'},{k:'fx',label:'원/달러 환율',type:'num'},{k:'prate',label:'연금 세액공제율 %',type:'select',opts:[['13.2','13.2% (총급여 5,500만 원 초과)'],['16.5','16.5% (이하)']]},{k:'from',label:'독립 예정 시작',type:'month'},{k:'to',label:'독립 예정 끝',type:'month'},{k:'liq',label:'독립 시점 유동성 목표 (원)',type:'num'}],{birth:S.birth,base:S.base,fx:S.fx,prate:String(S.prate),...S.indep},o=>{S.birth=o.birth;S.base=num(o.base);S.fx=num(o.fx)||S.fx;S.prate=+o.prate;S.indep={from:o.from,to:o.to,liq:num(o.liq)}}),
@@ -676,9 +687,10 @@ const ACT={
   const gs=[];for(let i=0;i<=S.goals.length;i++){const a=num(o['ga'+i]),m=num(o['gm'+i]);if(a&&m)gs.push({id:uid(),age:a,amt:m})}S.goals=gs.sort((a,b)=>a.age-b.age)},null,'수익률은 0~10% 사이로만 저장되고, 낮은 값부터 보수·중립·공격으로 정렬돼요. 목표를 지우려면 나이나 금액을 비우세요.')},
  askMarket,askAdvisor,clearChat:()=>{S.chat=[];save()},
  impSheet:b=>{imp.cur=+b.dataset.i;renderImp()},impGo,aiParse,
- aiAdd:()=>{const id=($('#aiAcct')||{}).value;if(!id)return;for(const x of imp_ai)S.holdings.push({id:uid(),acct:id,name:x.name,cls:x.cls,tags:[],value:x.value,cost:x.cost,vUsd:0,cUsd:0,fxAvg:0,usd:'',memo:x.account});toast(`${imp_ai.length}개를 추가했어요.`);imp_ai=[];save()},
+ aiAdd:()=>{const id=($('#aiAcct')||{}).value;if(!id)return;for(const x of imp_ai)S.holdings.push({id:uid(),acct:id,name:x.name,cls:x.cls,tags:[],qty:x.qty>0&&x.price>0?x.qty:0,price:x.price,avg:x.avg,pc:x.pc,value:x.value,cost:x.cost,vUsd:0,cUsd:0,fxAvg:x.pc==='USD'?+S.fx:0,usd:'',memo:x.account});toast(`${imp_ai.length}개를 추가했어요.`);imp_ai=[];save()},
  exXlsx,exCsv:()=>dl(`보유자산_${TODAY()}.csv`,toCsv(exportRows().자산현황),toCsv(exportRows().자산현황)),
  exJson:()=>{const t=JSON.stringify(S,null,1);dl(`자산관리_백업_${TODAY()}.json`,t,t)}};
+const holdNums=o=>{const r={};for(const k of ['qty','price','avg','value','cost','fxAvg','vUsd','cUsd'])if(k in o)r[k]=num(o[k]);return r};
 const capF=()=>[{k:'label',label:'이름'},{k:'tag',label:'대상 태그',type:'select',opts:TAGS},{k:'kind',label:'방식',type:'select',opts:[['sum','태그 종목 합계'],['each','종목 하나하나']]},{k:'max',label:'상한 % (총자산 대비)',type:'num'}];
 const rungF=()=>[{k:'dd',label:'고점 대비 하락 %',type:'num',hint:'예: 10이면 -10%'},{k:'act',label:'할 행동',type:'textarea'}];
 const placeF=()=>[{k:'label',label:'원칙 문장'},{k:'cls',label:'대상 구분',type:'select',opts:HC.map(h=>[h[0],h[1]])},{k:'tag',label:'대상 태그 (선택)',type:'select',opts:[['','없음'],...TAGS]},{k:'mode',label:'방식',type:'select',opts:[['only','이 계좌에만 둔다'],['not','이 계좌에는 두지 않는다']]},{k:'accts',label:'계좌 유형',type:'multi',opts:ATL.filter(a=>a[0]!=='대출')}];
