@@ -199,7 +199,7 @@ function demoState(){
  H(a5,'KODEX 미국채10년선물','bond',{value:5200000,cost:5000000});
  const a6=A('금현물','금현물',{inst:'한국투자증권'});H(a6,'KRX 금현물','gold',{value:6300000,cost:4800000});
  A('청년도약계좌','청년도약',{inst:'IBK기업은행',unlock:'2029-02-28',goal:700000,cash:16800000,plan:'만기 수령액 중 독립 자금 확보 후 남는 금액을 ISA 재가입분으로 이동'});
- const a8=A('암호화폐','암호화폐',{inst:'업비트'});H(a8,'비트코인','crypto',{value:9600000,cost:7000000});H(a8,'이더리움','crypto',{value:1900000,cost:2400000});
+ const a8=A('암호화폐','암호화폐',{inst:'업비트'});H(a8,'비트코인','crypto',{mkt:'CRYPTO',ticker:'BTC',qty:0.07,price:137000000,avg:100000000});H(a8,'이더리움','crypto',{mkt:'CRYPTO',ticker:'ETH',qty:0.4,price:4750000,avg:6000000});
  A('파킹통장','파킹',{inst:'토스뱅크',cash:2300000});
  A('적금','적금',{inst:'카카오뱅크',unlock:'2027-06-30',goal:300000,cash:3600000});
  A('주택청약','주택청약',{inst:'우리은행',goal:20000,cash:2880000});
@@ -423,6 +423,7 @@ function afterHome(){const sn=series();lineChart($('#chHome'),[{name:'자산',c:
 function vCheckin(){const m=TODAY().slice(0,7);const ck=S.checks[m]||{};
  return`<div class="sechead"><div><h1>월 점검</h1><p class="mute">한 달에 한 번, 종목 현재가와 이번 달 납입액을 적고 저장하면 그래프와 수익률이 갱신돼요. 예금·펀드처럼 수량이 없는 자산은 평가금액을 적어요.</p></div></div>
  <form id="ckf"><div class="card grid g4"><label>기준일<input type="date" name="d" value="${TODAY()}"></label><label>원/달러 환율<input name="fx" inputmode="decimal" value="${esc(S.fx)}"></label>${[...new Set(S.holdings.filter(h=>isQ(h)&&h.pc&&!['KRW','USD'].includes(h.pc)).map(h=>h.pc))].map(c=>`<label>원/${esc(CN[c])} 환율<input data-fxr="${c}" inputmode="decimal" value="${esc(S.fxr[c]||'')}"></label>`).join('')}<label>나스닥 종합지수<input name="bench" inputmode="decimal" value="${esc(S.bench||'')}"></label><label>나스닥 직전 고점<input name="peak" inputmode="decimal" value="${esc(S.benchPeak||'')}"></label></div>
+ ${autoCard()}
  ${priceCard()}
  <div class="grid g2 sec">${S.accounts.map(a=>{const hs=S.holdings.filter(h=>h.acct===a.id);const paid=monthPaid(a,m);const pre=a.goal&&paid<a.goal?a.goal-paid:0;
  return`<div class="acct"><div class="row" style="justify-content:space-between"><h3>${esc(a.name)}</h3><span class="tag">${esc(a.type)}${a.ccy==='USD'?' · USD':''}</span></div>
@@ -435,10 +436,14 @@ function vCheckin(){const m=TODAY().slice(0,7);const ck=S.checks[m]||{};
  <div class="card sec"><h2>이번 달 체크리스트</h2>${S.checklist.map(i=>`<label class="ckrow" style="color:var(--ink);font-weight:400"><input type="checkbox" data-ck="${i.id}"${ck[i.id]?' checked':''}>${esc(i.t)}</label>`).join('')}
  <label style="margin-top:10px">메모<textarea name="memo" placeholder="이번 달 판단, 다음 달 할 일">${esc(S.memo||'')}</textarea></label></div>
  <div class="row sec"><button class="acc" type="submit">저장하고 이번 달 기록 남기기</button><span class="small mute">같은 날 다시 저장하면 그날 기록을 덮어써요.</span></div></form>`}
+function autoCard(){const qs=[...new Map(S.holdings.filter(isQ).map(h=>[qKey(h),h])).values()];const us=qs.filter(h=>h.mkt==='US'&&h.ticker).length,cr=qs.filter(h=>h.mkt==='CRYPTO'&&h.ticker).length,kr=qs.filter(h=>!['US','CRYPTO'].includes(h.mkt)).length;
+ const fxn=new Set(qs.filter(h=>h.pc&&!['KRW','USD'].includes(h.pc)).map(h=>h.pc)).size;const calls=1+fxn+us+1;
+ return`<div class="card sec"><div class="sechead"><div><h2>현재가 자동 채우기</h2><p class="small mute" style="margin:0">환율·미국 종목은 Alpha Vantage, 암호화폐는 Crypto.com에서 받아 아래 칸을 채워요. 확인한 뒤 저장하세요.</p></div><button type="button" class="pri" id="autoBtn" data-act="autoFill">자동 채우기</button></div>
+ <p class="tiny mute">미국 종목 ${us}개 · 암호화폐 ${cr}개 자동, 그 외 ${kr}개는 직접 입력 · Alpha Vantage 약 ${calls}회 사용 (무료 키는 하루 25회, 초당 1회)</p><div id="autoMsg" class="small" style="white-space:pre-line"></div></div>`}
 function priceCard(){const seen=new Map();for(const h of S.holdings)if(isQ(h)&&!seen.has(qKey(h)))seen.set(qKey(h),h);if(!seen.size)return'';
  return`<div class="card sec"><h2>종목 현재가</h2><p class="small mute">같은 종목은 한 번만 입력하면 모든 계좌에 반영돼요. 수량은 매수·매도했을 때만 아래 계좌에서 고치면 돼요.</p>
  <div class="grid g4" style="margin-top:10px">${[...seen.values()].map(h=>`<label>${esc(h.name)} (${esc(CN[h.pc||'KRW'])})<input data-price="${esc(qKey(h))}" inputmode="decimal" value="${esc(h.price||'')}"></label>`).join('')}</div></div>`}
-function saveCheckin(f){const d=f.d.value||TODAY();S.fx=num(f.fx.value)||S.fx;f.querySelectorAll('[data-fxr]').forEach(i=>{if(num(i.value)>0)S.fxr[i.dataset.fxr]=num(i.value)});S.bench=num(f.bench.value);S.benchPeak=Math.max(num(f.peak.value),S.bench||0);
+function saveCheckin(f){if(autoProxy){S.benchProxy=autoProxy;autoProxy=null}const d=f.d.value||TODAY();S.fx=num(f.fx.value)||S.fx;f.querySelectorAll('[data-fxr]').forEach(i=>{if(num(i.value)>0)S.fxr[i.dataset.fxr]=num(i.value)});S.bench=num(f.bench.value);S.benchPeak=Math.max(num(f.peak.value),S.bench||0);
  f.querySelectorAll('[data-cash]').forEach(i=>{const a=acctOf(i.dataset.cash);if(a)a.cash=num(i.value)});
  f.querySelectorAll('[data-price]').forEach(i=>{const k=i.dataset.price,v=num(i.value);if(v>0)for(const h of S.holdings)if(isQ(h)&&qKey(h)===k)h.price=v});
  f.querySelectorAll('[data-hq]').forEach(i=>{const h=S.holdings.find(h=>h.id===i.dataset.hq);if(h&&num(i.value)>0)h.qty=num(i.value)});
@@ -705,7 +710,7 @@ const ACT={
   form('시뮬레이션 가정',[...S.scen.map((s,i)=>({k:'r'+i,label:`${s.k} 연수익률 %`,type:'num',hint:'0~10'})),{k:'simM',label:'월 납입 직접 입력 (원)',type:'num',hint:'비우면 계좌 목표 합계'},...S.goals.flatMap((g,i)=>[{k:'ga'+i,label:`목표 ${i+1} 나이`,type:'num'},{k:'gm'+i,label:`목표 ${i+1} 금액 (원)`,type:'num'}]),{k:'ga'+S.goals.length,label:'새 목표 나이 (선택)',type:'num'},{k:'gm'+S.goals.length,label:'새 목표 금액 (선택)',type:'num'}],v,o=>{
   S.scen.forEach((s,i)=>s.r=Math.min(10,Math.max(0,num(o['r'+i]))));S.scen.sort((a,b)=>a.r-b.r);['보수','중립','공격'].forEach((k,i)=>S.scen[i]&&(S.scen[i].k=k));S.simM=num(o.simM);
   const gs=[];for(let i=0;i<=S.goals.length;i++){const a=num(o['ga'+i]),m=num(o['gm'+i]);if(a&&m)gs.push({id:uid(),age:a,amt:m})}S.goals=gs.sort((a,b)=>a.age-b.age)},null,'수익률은 0~10% 사이로만 저장되고, 낮은 값부터 보수·중립·공격으로 정렬돼요. 목표를 지우려면 나이나 금액을 비우세요.')},
- askMarket,askAdvisor,clearChat:()=>{S.chat=[];save()},
+ askMarket,askAdvisor,autoFill,clearChat:()=>{S.chat=[];save()},
  impSheet:b=>{imp.cur=+b.dataset.i;renderImp()},impGo,aiParse,
  aiAdd:()=>{const id=($('#aiAcct')||{}).value;if(!id)return;for(const x of imp_ai)S.holdings.push({id:uid(),acct:id,mkt:x.mkt,ticker:normTk(x.mkt,x.ticker),name:x.name,cls:x.cls,tags:[],qty:x.qty>0&&x.price>0?x.qty:0,price:x.price,avg:x.avg,pc:x.pc,value:x.value,cost:x.cost,vUsd:0,cUsd:0,fxAvg:x.pc==='USD'?+S.fx:0,usd:'',memo:x.account});toast(`${imp_ai.length}개를 추가했어요.`);imp_ai=[];save()},
  exXlsx,exCsv:()=>dl(`보유자산_${TODAY()}.csv`,toCsv(exportRows().자산현황),toCsv(exportRows().자산현황)),
@@ -719,6 +724,28 @@ function wireLookup(isNew){const t=$('#f_ticker'),m=$('#f_mkt'),n=$('#f_name');i
   if(isNew)for(const tg of r.tags){const c=document.querySelector(`[data-multi="tags"][value="${tg}"]`);if(c)c.checked=true}
   msg.textContent=r.src==='ai'?`AI가 찾은 이름이에요: ${r.name} — 맞는지 확인하세요.`:`찾았어요: ${r.name}`};
  t.addEventListener('change',run);m.addEventListener('change',run);n.addEventListener('input',()=>{delete n.dataset.auto})}
+const AV='Alpha Vantage MCP Server',CC='Crypto.com';const sleep=ms=>new Promise(r=>setTimeout(r,ms));let avLast=0,autoProxy=null;
+const pj=p=>{if(typeof p==='string'){try{return JSON.parse(p)}catch(e){}}return p};
+function mcpMsg(e,srv){const c=e&&e.code;return c==='server_not_connected'?`${srv} 커넥터가 연결돼 있지 않아요. claude.ai 설정 → 커넥터에서 확인하세요.`:c==='needs_reauth'?`${srv} 연결이 만료됐어요. claude.ai 설정 → 커넥터에서 다시 연결하세요.`:['not_in_manifest','approval_required','blocked_by_policy','not_granted','capability_disabled'].includes(c)?`${srv} 사용이 허용되지 않았어요. 버튼을 다시 눌러 허용해 주세요.`:c==='daily'?'Alpha Vantage 무료 한도(하루 25회)를 다 썼어요. 내일 다시 하거나 직접 입력하세요.':c==='limit'?'Alpha Vantage 요청이 몰렸어요. 잠시 후 다시 눌러 주세요.':c==='server_unavailable'?`${srv}가 응답하지 않아요. 잠시 후 다시 시도하세요.`:`${srv} 오류: ${(e&&e.message)||'알 수 없음'}`}
+async function av(mcp,tool,input){let p;for(let k=0;k<2;k++){const w=1300-(Date.now()-avLast);if(w>0)await sleep(w);avLast=Date.now();
+  p=pj((await mcp.callTool(AV,tool,{...input,datatype:'json'},{cache:false})).payload);
+  if(!(p&&p.error))return p;const m=String(p.error.message||'');if(!/per second|sparingly/i.test(m)&&/per day/i.test(m))throw{code:'daily'};await sleep(1600)}
+ throw{code:'limit'}}
+async function crypto(mcp,t){for(const q of ['USD','USDT']){try{const r=await mcp.callTool(CC,'get_ticker',{instrument_name:t+'_'+q},{cache:false});let p=pj(r.payload);if(p&&p.data)p=Array.isArray(p.data)?p.data[0]:p.data;const v=num(p&&(p.last??p.a));if(v>0)return v}catch(e){if(e&&e.code!=='tool_error')throw e}}return 0}
+async function autoFill(){const f=$('#ckf'),out=$('#autoMsg'),btn=$('#autoBtn');if(!f||!out)return;const log=[];const say=t=>{log.push(t);out.textContent=log.join('\n')};
+ const mcp=await use('mcp');if(!mcp){out.textContent='이 화면에서는 커넥터를 쓸 수 없어요. claude.ai에서 열어 주세요.';return}
+ btn.disabled=true;btn.textContent='받는 중…';const setP=(h,v)=>{const i=f.querySelector(`[data-price="${CSS.escape(qKey(h))}"]`);if(i)i.value=v};
+ const qs=[...new Map(S.holdings.filter(isQ).map(h=>[qKey(h),h])).values()];let fx=num(f.fx.value)||+S.fx,avDead=null;
+ const avStep=async(label,fn)=>{if(avDead)return;try{await fn()}catch(e){if(e&&(e.code==='tool_error'))say(`✕ ${label}: 받지 못했어요`);else{avDead=e;say(`✕ ${label}: ${mcpMsg(e,'Alpha Vantage')}`)}}};
+ await avStep('원/달러 환율',async()=>{const p=await av(mcp,'CURRENCY_EXCHANGE_RATE',{from_currency:'USD',to_currency:'KRW'});const v=num(((p||{})['Realtime Currency Exchange Rate']||{})['5. Exchange Rate']);if(v>0){fx=v;f.fx.value=v.toFixed(2);say(`✓ 원/달러 환율 ${v.toFixed(2)}`)}else say('✕ 원/달러 환율: 받지 못했어요')});
+ for(const c of new Set(qs.filter(h=>h.pc&&!['KRW','USD'].includes(h.pc)).map(h=>h.pc)))await avStep(`원/${CN[c]} 환율`,async()=>{const p=await av(mcp,'CURRENCY_EXCHANGE_RATE',{from_currency:c,to_currency:'KRW'});const v=num(((p||{})['Realtime Currency Exchange Rate']||{})['5. Exchange Rate']);const i=f.querySelector(`[data-fxr="${c}"]`);if(v>0&&i){i.value=v.toFixed(4);say(`✓ 원/${CN[c]} 환율 ${v.toFixed(4)}`)}});
+ for(const h of qs.filter(h=>h.mkt==='US'&&h.ticker))await avStep(h.name,async()=>{const q=((await av(mcp,'GLOBAL_QUOTE',{symbol:h.ticker}))||{})['Global Quote']||{};const v=num(q['05. price']);if(v>0){setP(h,h.pc==='USD'?v:Math.round(v*fx));say(`✓ ${h.name} $${v.toLocaleString()} (${q['07. latest trading day']||''} 종가 기준)`)}else say(`✕ ${h.name}: 시세가 없어요`)});
+ await avStep('나스닥 지수 추정',async()=>{const q=((await av(mcp,'GLOBAL_QUOTE',{symbol:'ONEQ'}))||{})['Global Quote']||{};const px=num(q['05. price']);if(!(px>0))return;const prev=S.benchProxy,b=num(f.bench.value);autoProxy={px,d:TODAY()};
+  if(prev&&prev.px>0&&b>0){const est=Math.round(b*px/prev.px);f.bench.value=est;const pk=f.peak;if(num(pk.value)<est)pk.value=est;say(`✓ 나스닥 종합지수 약 ${est.toLocaleString()} (지난 점검 이후 ONEQ ${sp(px/prev.px-1)}로 추정)`)}
+  else say('· 나스닥 지수: 이번에 기준값을 저장해요. 다음 점검부터 자동으로 추정해요. 이번엔 직접 입력해 주세요.')});
+ let ccDead=false;for(const h of qs.filter(h=>h.mkt==='CRYPTO'&&h.ticker)){if(ccDead)break;try{const v=await crypto(mcp,h.ticker);if(v>0){setP(h,h.pc==='USD'?v:Math.round(v*fx));say(`✓ ${h.name} $${v.toLocaleString()} → ${h.pc==='USD'?'':Math.round(v*fx).toLocaleString()+'원 '}(Crypto.com 기준, 업비트와 차이 날 수 있어요)`)}else say(`✕ ${h.name}: Crypto.com에 ${h.ticker} 시세가 없어요`)}catch(e){ccDead=true;say('✕ '+mcpMsg(e,'Crypto.com'))}}
+ const rest=qs.filter(h=>!['US','CRYPTO'].includes(h.mkt));if(rest.length)say(`· 직접 입력: ${rest.map(h=>h.name).join(', ')}`);
+ say('확인한 뒤 아래 "저장하고 이번 달 기록 남기기"를 눌러 주세요.');btn.disabled=false;btn.textContent='다시 받기'}
 const holdNums=o=>{const r={};for(const k of ['qty','price','avg','value','cost','fxAvg','vUsd','cUsd'])if(k in o)r[k]=num(o[k]);return r};
 const capF=()=>[{k:'label',label:'이름'},{k:'tag',label:'대상 태그',type:'select',opts:TAGS},{k:'kind',label:'방식',type:'select',opts:[['sum','태그 종목 합계'],['each','종목 하나하나']]},{k:'max',label:'상한 % (총자산 대비)',type:'num'}];
 const rungF=()=>[{k:'dd',label:'고점 대비 하락 %',type:'num',hint:'예: 10이면 -10%'},{k:'act',label:'할 행동',type:'textarea'}];
